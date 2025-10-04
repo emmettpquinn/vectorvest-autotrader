@@ -1,0 +1,17 @@
+# Development overrides for docker-compose
+# Use: docker-compose -f docker-compose.yml -f docker-compose.dev.yml up
+
+version: '3.8'
+
+services:
+  vectorvest-autotrader:
+    # Override for development - mount source code for live changes
+    volumes:
+      - .:/app:ro
+      - ./data:/app/data
+      - ./logs:/app/logs
+    # Run in test mode by default for development
+    command: ["python", "-m", "vectorvest_autotrader.main", "--test", "--log-level", "DEBUG"]
+    # Add development environment variables
+    environment:
+      - LOG_LEVEL=DEBUG

@@ -1,0 +1,73 @@
+version: '3.8'
+
+services:
+  vectorvest-autotrader:
+    build: .
+    container_name: vectorvest-autotrader
+    restart: unless-stopped
+    environment:
+      # Email Server Settings (IMAP)
+      - EMAIL_HOST=${EMAIL_HOST}
+      - EMAIL_PORT=${EMAIL_PORT}
+      - EMAIL_USERNAME=${EMAIL_USERNAME}
+      - EMAIL_PASSWORD=${EMAIL_PASSWORD}
+      - EMAIL_USE_SSL=${EMAIL_USE_SSL}
+      
+      # Email search criteria
+      - EMAIL_FROM=${EMAIL_FROM}
+      
+      # Trading 212 API
+      - TRADING212_USERNAME=${TRADING212_USERNAME}
+      - TRADING212_PASSWORD=${TRADING212_PASSWORD}
+      - TRADING212_API_URL=${TRADING212_API_URL}
+      
+      # Notification Email Settings (SMTP)
+      - SMTP_HOST=${SMTP_HOST}
+      - SMTP_PORT=${SMTP_PORT}
+      - SMTP_USERNAME=${SMTP_USERNAME}
+      - SMTP_PASSWORD=${SMTP_PASSWORD}
+      - SMTP_USE_TLS=${SMTP_USE_TLS}
+      - NOTIFICATION_EMAIL=${NOTIFICATION_EMAIL}
+      
+      # Trading Settings
+      - ALLOWED_TRADING_PLANS=${ALLOWED_TRADING_PLANS}
+      - EMAIL_CHECK_MINUTES=${EMAIL_CHECK_MINUTES}
+      - EXTENDED_HOURS_TRADING=${EXTENDED_HOURS_TRADING}
+      
+      # Data Storage
+      - DATA_FILE=${DATA_FILE:-/app/data/autotrader_data.csv}
+      
+      # Logging
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+    env_file:
+      - .env
+    # Uncomment the next line to run in test mode
+    # command: ["python", "-m", "vectorvest_autotrader.main", "--test"]
+    
+    # Schedule the autotrader to run periodically using cron-like scheduling
+    # This requires a scheduler service or you can run it manually
+    
+  # Optional: Add a scheduler service to run autotrader periodically
+  scheduler:
+    image: mcuadros/ofelia:latest
+    container_name: autotrader-scheduler
+    restart: unless-stopped
+    depends_on:
+      - vectorvest-autotrader
+    command: daemon --docker
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    labels:
+      # Run every 15 minutes during market hours (9 AM to 4 PM EST, Mon-Fri)
+      ofelia.job-run.autotrader.schedule: "0 */15 9-16 * * 1-5"
+      ofelia.job-run.autotrader.container: "vectorvest-autotrader"
+      ofelia.job-run.autotrader.command: "python -m vectorvest_autotrader.main"
+    profiles:
+      - scheduler
+
+volumes:
+  data:
+  logs:
